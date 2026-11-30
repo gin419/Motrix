@@ -213,7 +213,9 @@ jobs:
         include:
           - flatpak_arch: x86_64
             electron_arch: x64
-            runner: ubuntu-24.04
+            # The current ubuntu-24.04 x64 runner makes OSTree updates in the
+            # privileged Flatpak builder container fail with EXDEV.
+            runner: ubuntu-22.04
           - flatpak_arch: aarch64
             electron_arch: arm64
             runner: ubuntu-24.04-arm
