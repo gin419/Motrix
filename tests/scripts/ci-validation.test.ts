@@ -32,6 +32,9 @@ import {
 
 const require = createRequire(import.meta.url)
 const workflow = load(readFileSync('.github/workflows/ci.yml', 'utf8')) as any
+const scheduledWorkflow = load(
+  readFileSync('.github/workflows/scheduled-ci.yml', 'utf8')
+) as any
 const uiFiles = [
   'src/renderer/routes/downloads/task-list.tsx',
   'src/shared/locales/zh-CN.json',
@@ -251,7 +254,7 @@ describe('required CI gate', () => {
     expect(() => validateCiResults(invalid)).toThrow(/plan/)
   })
 
-  it('accounts for every workflow job and runs even after failures', () => {
+  it('accounts for every workflow job and preserves source and backup policy', () => {
     const jobs = [...ALWAYS_REQUIRED, ...Object.keys(CONDITIONAL_JOBS)].sort()
     expect(
       Object.keys(workflow.jobs)
@@ -260,11 +263,24 @@ describe('required CI gate', () => {
     ).toEqual(jobs)
     expect([...workflow.jobs.ci.needs].sort()).toEqual(jobs)
     expect(workflow.jobs.ci.name).toBe('ci')
-    expect(workflow.jobs.ci.if).toBe(`\${{ always() }}`)
-    expect(workflow.on).toHaveProperty('schedule')
+    expect(workflow.jobs.ci.if).toContain('always()')
+    expect(workflow.jobs.ci.if).toContain('gin419-backup/Motrix')
+    expect(workflow.jobs.ci.if).toContain('gin419-backup/sheffield-wip-motrix')
+    expect(workflow.on).not.toHaveProperty('schedule')
+    expect(workflow.on).toHaveProperty('workflow_call')
     expect(workflow.on).toHaveProperty('merge_group')
     expect(workflow.on.pull_request).not.toHaveProperty('paths')
     expect(workflow.on.pull_request).not.toHaveProperty('paths-ignore')
+    expect(scheduledWorkflow.on.schedule).toEqual([
+      { cron: '17 3 * * *' },
+      { cron: '37 3 1 * *' },
+    ])
+    expect(scheduledWorkflow.jobs['source-daily'].uses).toBe(
+      './.github/workflows/ci.yml'
+    )
+    expect(scheduledWorkflow.jobs['backup-monthly'].uses).toBe(
+      './.github/workflows/ci.yml'
+    )
     for (const [name, flag] of Object.entries(CONDITIONAL_JOBS)) {
       expect(workflow.jobs[name]).toMatchObject({
         needs: 'plan',

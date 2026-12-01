@@ -10,9 +10,10 @@ on:
   pull_request:
     branches: [main]
   merge_group:
-  schedule:
-    - cron: '17 3 * * *'
   workflow_dispatch:
+  # Scheduled validation lives in scheduled-ci.yml so this reusable workflow
+  # can keep the primary repository daily while the backup runs monthly.
+  workflow_call:
 
 permissions:
   contents: read
@@ -23,6 +24,14 @@ concurrency:
 
 jobs:
   plan:
+    # Oxford force-mirrors heads and tags to the backup repositories. A
+    # mirror-only push has already been validated in the source repository, so
+    # do not spend another complete CI run there. Source pushes retain the
+    # normal full path.
+    if: >-
+      github.event_name != 'push' ||
+      (github.repository != 'gin419-backup/Motrix' &&
+      github.repository != 'gin419-backup/sheffield-wip-motrix')
     name: Select validation scope
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -669,7 +678,10 @@ jobs:
 
   ci:
     name: ci
-    if: ${{ always() }}
+    if: >-
+      always() && (github.event_name != 'push' ||
+      (github.repository != 'gin419-backup/Motrix' &&
+      github.repository != 'gin419-backup/sheffield-wip-motrix'))
     needs:
       - plan
       - quality
